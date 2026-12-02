@@ -14,10 +14,4 @@ Three small helpers that take the copy-and-paste out of the daily and weekly Med
 
 Reports are read inside your own browser. Nothing is uploaded, stored or shared, and closing the tab clears everything. These pages only hold the empty tools.
 
-## ✏️ Updating a tool
 
-Upload the new file with the same name (**+ → Upload files → Commit changes**). The site refreshes itself within a minute or two.
-
----
-
-Made with care for the front desk team. ✨
