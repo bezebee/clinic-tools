@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weekly Clinic Totals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, practical — a Monday-morning admin job made quick.
+   IDEA: the weekly takings sheet itself: one column of clinic totals.
+   PICTURE: the working tool: drop bar, then the clinic column ready to copy.
+   COLOUR and TYPE: off-white, sage accent, soft rose for problems; DM Sans.
+   LAYOUT: one narrow column — drop, week + copy button, clinic list. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f7f5,#15191a);--ink:light-dark(#2c3533,#e3e8e6);--mute:light-dark(#6c7773,#9aa6a2);
+--card:light-dark(#ffffff,#1c2224);--line:light-dark(#e3e7e5,#2b3336);
+--em:light-dark(#5b8c7b,#8fbfae);--ems:light-dark(#edf4f1,#1f2d28);
+--pk:light-dark(#f7eef0,#2c2326);--pkk:light-dark(#8e4d5e,#e2adbb)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:20px max(4vw,16px)}
+.wrap{max-width:640px;margin:0 auto}
+h1{font-size:24px;line-height:1.15;font-weight:600;margin:0 0 12px}
+.drop{background:var(--ems);border:1.5px dashed light-dark(#b9d0c6,#3d5249);border-radius:12px;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;cursor:pointer;position:relative;transition:background .2s,border-color .2s}
+.drop.over{border-color:var(--em);background:light-dark(#e3efe9,#243630)}
+.drop strong{font-size:16px;font-weight:600}
+.drop .hint{color:var(--mute);font-size:14px}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop:focus-within{outline:2px solid var(--em);outline-offset:3px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:500 15px "DM Sans",sans-serif;cursor:pointer}
+.btn.pri{background:var(--em);border-color:transparent;color:light-dark(#fff,#15191a);font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--em);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:14px 0 10px}
+.wk{font-size:14px;color:var(--mute)}.wk b{display:block;font-size:26px;line-height:1.1;color:var(--ink);font-weight:700}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.opt{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute);min-height:40px}
+.opt input{width:17px;height:17px;accent-color:var(--em)}
+.status{font-size:14px;color:var(--mute);margin-top:6px}.status:empty{display:none}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:7px 16px;border-bottom:1px solid var(--line);align-items:baseline}
+.row:last-child{border-bottom:0}
+.row .c{font-weight:500}
+.row .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.row .v.miss{font-size:14px;font-weight:500;color:var(--mute)}
+.row .n{grid-column:1/-1;font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}
+.row .n.bad{color:var(--pkk)}
+.row.warn{background:var(--pk)}
+.tot{display:flex;justify-content:space-between;padding:10px 16px;font-weight:600;background:light-dark(#fafbfa,#1f2628);border-top:1px solid var(--line)}
+.tot span:last-child{font-variant-numeric:tabular-nums}
+.alert{margin-top:10px;padding:10px 14px;background:var(--pk);color:var(--pkk);border-radius:10px;font-size:14px}
+.alert:empty{display:none}
+textarea{width:100%;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:10px}
+#fallback{margin-top:10px}
+details{margin-top:16px;font-size:14px;color:var(--mute)}
+summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
+.priv{margin:14px 0 0;font-size:12px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1>Weekly clinic totals</h1>
+  <label class="drop" id="drop">
+    <span class="btn pri" aria-hidden="true">Choose PDFs</span>
+    <span><strong>Drop all the weekly reports here</strong> <span class="hint" id="hint">you can select all 15 at once</span></span>
+    <input type="file" id="file" accept="application/pdf,.pdf" multiple aria-label="Choose weekly report PDFs">
+  </label>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+
+  <div class="bar">
+    <div class="wk">Week<b id="week">—</b></div>
+    <div class="acts">
+      <label class="opt"><input type="checkbox" id="euro" checked> € sign</label>
+      <button class="btn" id="clear" type="button" disabled>Start again</button>
+      <button class="btn pri" id="copy" type="button" disabled>Copy totals</button>
+    </div>
+  </div>
+  <div id="fallback" hidden><p class="wk" style="margin:0 0 6px">Copying was blocked here. The totals are selected below: press Ctrl+C (⌘C on Mac).</p><textarea id="fbText" rows="8" readonly></textarea></div>
+  <div class="alert" id="alert"></div>
+  <div class="list" id="list"></div>
+
+  <details><summary>Clinic list and order</summary>
+    <p style="margin:4px 0 6px">One clinic per line, in the same order as your spreadsheet. Changes are remembered in this browser.</p>
+    <textarea id="clinics" rows="16" spellcheck="false"></textarea>
+    <p style="margin:6px 0 0"><button class="btn" id="resetClinics" type="button">Reset to default list</button></p>
+  </details>
+  <p class="priv">Reports are read in your browser only. Nothing is uploaded or saved. Each total is cash + card from the report's Summary.</p>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ok=typeof pdfjsLib!=='undefined';
+if(ok)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const DEF=['Abbeyfeale','Athlone','Carrick','Carrigtwohill','Dundalk','Ennis','Galway','Kilkenny','Knocknacarra','Limerick','Portlaoise','Shannon','Sligo','Swords','Waterford'];
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let CLINICS=(store.get('wct-clinics')||'').split('\n').map(s=>s.trim()).filter(Boolean);if(!CLINICS.length)CLINICS=DEF.slice();
+const RES=new Map();let OTHER=[];
+
+/*CORE*/
+const key=s=>s.toLowerCase().replace(/[^a-z]/g,'');
+const money=s=>s==null?null:+String(s).replace(/[^\d.\-]/g,'');
+function parseReport(text){
+  const g=re=>{const m=text.match(re);return m?m:null};
+  const loc=g(/Location:\s*([^\n]+?)\s*(?:Generated:.*)?$/im);
+  const head=text.split('\n').find(l=>l.trim());
+  const clinic=(loc?loc[1]:(head||'').replace(/\s*\(.*$/,'')).trim();
+  const r=g(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s*to\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i);
+  const p=n=>String(n).padStart(2,'0');
+  const week=r?`${p(r[1])}/${p(r[2])}-${p(r[4])}/${p(r[5])}`:'';
+  const cash=g(/\bCash\s*\(\s*\d+\s*\)\s*[€£$]?\s*(-?[\d,]+(?:\.\d{1,2})?)/i);
+  const card=g(/\bCard\s*\(\s*\d+\s*\)\s*[€£$]?\s*(-?[\d,]+(?:\.\d{1,2})?)/i);
+  const tot=g(/^\s*Total\s*[€£$]\s*(-?[\d,]+(?:\.\d{1,2})?)/im)||g(/\bTotal\s*[€£$]\s*(-?[\d,]+(?:\.\d{1,2})?)/);
+  const o={clinic,week,cash:cash?money(cash[1]):null,card:card?money(card[1]):null,total:tot?money(tot[1]):null,issues:[]};
+  if(o.cash!=null||o.card!=null)o.value=(o.cash||0)+(o.card||0);else o.value=o.total;
+  if(o.cash==null&&o.card!=null)o.issues.push('no cash line found (counted as €0)');
+  if(o.card==null&&o.cash!=null)o.issues.push('no card line found (counted as €0)');
+  if(o.value!=null&&o.total!=null&&Math.abs(o.value-o.total)>0.005)o.issues.push(`cash + card (${o.value.toFixed(2)}) differs from report total (${o.total.toFixed(2)})`);
+  return o;
+}
+function matchClinic(name,list){
+  const k=key(name);if(!k)return null;
+  return list.find(c=>key(c)===k)||list.find(c=>k.startsWith(key(c))||key(c).startsWith(k))||list.find(c=>k.includes(key(c)))||null;
+}
+/*END*/
+
+async function readText(buf){
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;const out=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    const tc=await (await pdf.getPage(p)).getTextContent();const rows=[];
+    for(const it of tc.items){const s=(it.str||'').trim();if(!s)continue;const y=it.transform[5];
+      let r=rows.find(r=>Math.abs(r.y-y)<=3);if(!r){r={y,items:[]};rows.push(r)}r.items.push({x:it.transform[4],s})}
+    rows.sort((a,b)=>b.y-a.y);
+    for(const r of rows)out.push(r.items.sort((a,b)=>a.x-b.x).map(i=>i.s).join(' '));
+  }
+  return out.join('\n');
+}
+
+const fmt=n=>($('euro').checked?'€':'')+n.toLocaleString('en-IE',{minimumFractionDigits:2,maximumFractionDigits:2});
+function setStatus(t){$('status').textContent=t}
+
+function render(){
+  const weeks=[...new Set([...RES.values()].map(r=>r.week).filter(Boolean))];
+  $('week').textContent=weeks.length?weeks.join(' / '):'—';
+  const al=[];
+  if(weeks.length>1)al.push(`The reports cover different weeks (${weeks.join(', ')}). Check you downloaded the right ones.`);
+  if(OTHER.length)al.push(`Not matched to a clinic on your list: ${OTHER.map(o=>`${o.file} (${o.clinic||'no clinic name found'})`).join(', ')}.`);
+  $('alert').textContent=al.join(' ');
+  let sum=0,n=0;
+  const rows=CLINICS.map(c=>{const r=RES.get(c);
+    if(!r)return`<div class="row${RES.size?' warn':''}"><span class="c">${esc(c)}</span><span class="v miss">${RES.size?'no report':'—'}</span></div>`;
+    if(r.value!=null){sum+=r.value;n++}
+    const note=r.issues.length?`<span class="n bad">${esc(r.issues.join('; '))}</span>`:'';
+    return`<div class="row${r.issues.length||r.value==null?' warn':''}"><span class="c">${esc(c)}</span><span class="v${r.value==null?' miss':''}">${r.value==null?'no total found':esc(fmt(r.value))}</span>${note}${r.dupe?`<span class="n bad">${esc(r.dupe)}</span>`:''}</div>`}).join('');
+  $('list').innerHTML=rows+(n?`<div class="tot"><span>${n} of ${CLINICS.length} clinics</span><span>${esc(fmt(sum))}</span></div>`:'');
+  $('copy').disabled=!n;$('clear').disabled=!RES.size&&!OTHER.length;
+}
+
+async function load(files){
+  files=[...files].filter(f=>/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name));
+  if(!files.length)return;
+  if(!ok){setStatus('The PDF reader could not load. Check your connection and reload the page.');return}
+  $('fallback').hidden=true;
+  let i=0;
+  for(const f of files){
+    setStatus(`Reading ${++i} of ${files.length}: ${f.name}`);
+    try{
+      const o=parseReport(await readText(new Uint8Array(await f.arrayBuffer())));o.file=f.name;
+      const c=matchClinic(o.clinic,CLINICS);
+      if(!c){OTHER=OTHER.filter(x=>x.file!==f.name);OTHER.push(o);continue}
+      if(RES.has(c)&&RES.get(c).file!==f.name)o.dupe=`two reports for this clinic; using ${f.name}, not ${RES.get(c).file}`;
+      RES.set(c,o);
+    }catch(e){OTHER.push({file:f.name,clinic:'could not read this PDF'})}
+    render();
+  }
+  setStatus(`Read ${files.length} report${files.length===1?'':'s'}.`);render();
+}
+
+const drop=$('drop');
+$('file').addEventListener('change',e=>{load(e.target.files);e.target.value=''});
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>load(e.dataTransfer.files));
+$('euro').addEventListener('change',render);
+$('clear').addEventListener('click',()=>{RES.clear();OTHER=[];setStatus('');$('fallback').hidden=true;render()});
+$('copy').addEventListener('click',async()=>{
+  const txt=CLINICS.map(c=>{const r=RES.get(c);return r&&r.value!=null?fmt(r.value):''}).join('\n');
+  const b=$('copy');
+  try{await navigator.clipboard.writeText(txt);b.textContent='Copied ✓';$('fallback').hidden=true}
+  catch(e){$('fallback').hidden=false;const t=$('fbText');t.value=txt;t.focus();t.select();b.textContent='Select & copy below'}
+  setTimeout(()=>b.textContent='Copy totals',2000);
+});
+const ct=$('clinics');ct.value=CLINICS.join('\n');
+ct.addEventListener('input',()=>{const l=ct.value.split('\n').map(s=>s.trim()).filter(Boolean);if(!l.length)return;CLINICS=l;store.set('wct-clinics',l.join('\n'));
+  const all=[...RES.values(),...OTHER];RES.clear();OTHER=[];for(const o of all){const c=matchClinic(o.clinic,CLINICS);if(c)RES.set(c,o);else OTHER.push(o)}render()});
+$('resetClinics').addEventListener('click',()=>{ct.value=DEF.join('\n');ct.dispatchEvent(new Event('input'))});
+render();
+}
+</script>
+</body>
+</html>

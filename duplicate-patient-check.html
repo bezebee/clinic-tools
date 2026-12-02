@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duplicate Patient Check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, quiet, clinical — a tool used every day at a front desk.
+   IDEA: a tidy practice-management screen: soft cards on a pale ground.
+   PICTURE: the working tool: a gentle drop area beside two clear counts.
+   COLOUR and TYPE: warm off-white, muted sage accent, soft rose for duplicates; DM Sans.
+   LAYOUT: drop card left, counts right; method controls; duplicate table below. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f7f5,#15191a);--ink:light-dark(#2c3533,#e3e8e6);--mute:light-dark(#6c7773,#9aa6a2);
+--card:light-dark(#ffffff,#1c2224);--line:light-dark(#e3e7e5,#2b3336);
+--em:light-dark(#5b8c7b,#8fbfae);--emk:light-dark(#4a7767,#8fbfae);--ems:light-dark(#edf4f1,#1f2d28);
+--pk:light-dark(#f7eef0,#2c2326);--pkk:light-dark(#8e4d5e,#e2adbb)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,40px);line-height:1.1;font-weight:600;margin:0 0 8px;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:20px;line-height:1.25;margin:0 0 12px;font-weight:600}
+.lede{color:var(--mute);margin:0;max-width:62ch}
+.box{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;margin-top:24px}
+.drop{background:var(--ems);color:var(--ink);border:1.5px dashed light-dark(#b9d0c6,#3d5249);border-radius:16px;padding:28px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:10px;min-height:280px;cursor:pointer;position:relative;transition:background .2s,border-color .2s}
+.drop.over{border-color:var(--em);background:light-dark(#e3efe9,#243630)}
+.drop strong{font-size:22px;line-height:1.2;font-weight:600}
+.drop p{margin:0;color:var(--mute)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop:focus-within{outline:2px solid var(--em);outline-offset:3px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:500 15px "DM Sans",sans-serif;cursor:pointer;width:max-content}
+.drop .btn{background:var(--em);border-color:transparent;color:light-dark(#fff,#15191a)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--em);outline-offset:2px}
+.file{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.figs{display:grid;grid-template-rows:1fr 1fr;gap:16px}
+.fig2{padding:20px 26px;display:flex;flex-direction:column;justify-content:center;background:var(--card);border:1px solid var(--line);border-radius:16px}
+.num{font-size:clamp(48px,7vw,72px);line-height:1.05;font-weight:500;font-variant-numeric:tabular-nums;color:var(--ink)}
+.fig2:last-child .num{color:var(--emk)}
+.lab{font-weight:500;color:var(--mute);font-size:15px}
+.sub{color:var(--mute);font-size:14px}
+.status{margin-top:14px;font-size:15px;color:var(--mute);min-height:1.5em}
+.status.err{color:var(--pkk);font-weight:500}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:end;padding:18px 0;border-bottom:1px solid var(--line)}
+.ctl label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:500;color:var(--mute)}
+select,input[type=text]{font:16px "DM Sans",sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;max-width:100%}
+input[type=text]{width:min(340px,80vw)}
+.chk{flex-direction:row!important;align-items:center;gap:8px!important;min-height:44px;color:var(--ink)!important}
+.chk input{width:18px;height:18px;accent-color:var(--em)}
+.note{font-size:14px;color:var(--mute);padding-top:10px}
+.sum{display:flex;flex-wrap:wrap;gap:8px 24px;margin:18px 0 6px;font-size:15px;color:var(--mute)}
+.sum b{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:600}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:15px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-weight:500;color:var(--mute);font-size:14px;background:light-dark(#fafbfa,#1f2628)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.id{font-weight:500;white-space:nowrap}
+td.ctx{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.tag{display:inline-block;background:var(--pk);color:var(--pkk);font-weight:500;font-size:13px;padding:1px 9px;border-radius:999px}
+details{margin-top:28px}
+summary{cursor:pointer;font-weight:500;font-size:17px;min-height:44px;display:flex;align-items:center}
+.empty{padding:20px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--mute)}
+.priv{font-size:14px;color:var(--mute);padding-top:0}
+.priv .wrap{border-top:1px solid var(--line);padding-top:20px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+.bks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-top:20px}
+.bk h3{font-size:16px;font-weight:600;margin:0 0 8px}
+@media(max-width:700px){.box{grid-template-columns:1fr}.drop{min-height:190px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:10px 14px;border-bottom:1px solid var(--line)}.stack tr:last-child{border-bottom:0}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}td.id{white-space:normal}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.band{padding:20px max(4vw,16px)}
+h1{font-size:24px;margin:0 0 12px}
+.drop{min-height:0;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 16px;border-radius:12px}
+.drop strong{font-size:16px}
+.drop .btn{min-height:38px;padding:0 14px}
+.status{margin-top:6px;font-size:13px;min-height:0}
+.status:empty{display:none}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:14px}
+.t{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.t .num{font-size:clamp(30px,3.6vw,42px)}
+.t .lab{font-size:14px}
+.sub.warn{color:var(--pkk);font-weight:500}
+.who{font-size:15px;line-height:1.35;display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.who b{font-weight:600;font-size:17px}
+.wl{display:flex;justify-content:space-between;gap:8px}.wl b{font-size:15px;font-variant-numeric:tabular-nums}
+.dupl{margin:12px 0 0;padding:10px 14px;background:var(--pk);color:var(--pkk);border-radius:10px;font-size:14px}
+.priv{margin:14px 0 0;font-size:12px;color:var(--mute)}
+@media(max-width:900px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wrap{max-width:760px}
+.tiles{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.t{flex-direction:row;align-items:center;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;padding:14px 20px}
+.t .lab{font-size:17px;font-weight:500;color:var(--mute)}
+.t .lab small{font-size:14px}
+.val{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.t .num{font-size:clamp(30px,5vw,40px);font-weight:700;line-height:1.1;color:var(--ink)}
+.t .val .sub{font-size:14px}
+.who{margin:0;gap:2px}
+.who b{font-size:clamp(24px,4vw,30px);font-weight:700;line-height:1.2}
+.wl{display:flex;flex-direction:column;align-items:flex-end}
+@media(max-width:900px){.tiles{grid-template-columns:none}}
+@media(max-width:560px){.tiles{grid-template-columns:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1>Daily report check</h1>
+  <label class="drop" id="drop">
+    <span class="btn" aria-hidden="true">Choose PDF</span>
+    <span><strong>Drop a report here</strong> <span class="file" id="fname">No file loaded</span></span>
+    <input type="file" id="file" accept="application/pdf,.pdf" aria-label="Choose a PDF report">
+  </label>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+  <div class="tiles">
+    <div class="t"><span class="lab">Card total</span><div class="val"><span class="num" id="card">—</span></div></div>
+    <div class="t"><span class="lab">Cash total</span><div class="val"><span class="num" id="cash">—</span></div></div>
+    <div class="t"><span class="lab">Unique patients</span><div class="val"><span class="num" id="total">—</span><span class="sub" id="uniqueSub"></span></div></div>
+    <div class="t"><span class="lab">Doctor</span><div class="val who" id="doc">—</div></div>
+    <div class="t"><span class="lab">Receptionist <small>(Taken by)</small></span><div class="val who" id="rec">—</div></div>
+  </div>
+  <div id="dups"></div>
+  <p class="priv">The report is read in your browser only. Nothing is uploaded or saved.</p>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let LINES=null,FILE='',LAST=null;
+const ok=typeof pdfjsLib!=='undefined';
+if(ok)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const LABEL=/^(?:mrn|m\.r\.n\.?|hospital\s*(?:no\.?|number|id)|hosp\.?\s*no\.?|patient\s*(?:id|no\.?|number)|nhs\s*(?:no\.?|number)|urn|ur\s*(?:no\.?|number)|chart\s*(?:no\.?|number|#)|pid|medical\s*record\s*(?:no\.?|number)|chi\s*(?:no\.?|number)?|client\s*id|id)\s*:?$/i;
+const DATE=/\b(\d{1,2}[\/.\-]\d{1,2}[\/.\-](?:\d{4}|\d{2})|\d{4}-\d{2}-\d{2}|\d{1,2}[ \-](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[ \-]\d{2,4})\b/i;
+const norm=s=>s.toUpperCase().replace(/[\s\-\/.]/g,'');
+const nhsOk=d=>{let s=0;for(let i=0;i<9;i++)s+=+d[i]*(10-i);let r=11-s%11;if(r===11)r=0;return r!==10&&r===+d[9]};
+
+async function readPdf(buf){
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;const out=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    setStatus(`Reading page ${p} of ${pdf.numPages}…`);
+    const tc=await (await pdf.getPage(p)).getTextContent();const rows=[];
+    for(const it of tc.items){const s=(it.str||'').trim();if(!s)continue;
+      const x=it.transform[4],y=it.transform[5],w=it.width||0;
+      let r=rows.find(r=>Math.abs(r.y-y)<=3);if(!r){r={y,items:[]};rows.push(r)}r.items.push({x,w,s})}
+    rows.sort((a,b)=>b.y-a.y);
+    for(const r of rows){r.items.sort((a,b)=>a.x-b.x);out.push({page:p,y:r.y,items:r.items,text:r.items.map(i=>i.s).join(' ')})}
+  }
+  return out;
+}
+
+function findHeader(l){
+  const it=l.items;
+  for(let i=0;i<it.length;i++){
+    if(LABEL.test(it[i].s)&&!/^id$/i.test(it[i].s)||(/^id$/i.test(it[i].s)&&l.items.length>2))return{a:it[i].x,b:it[i].x+Math.max(it[i].w,30),label:it[i].s};
+    if(it[i+1]&&LABEL.test(it[i].s+' '+it[i+1].s))return{a:it[i].x,b:it[i+1].x+Math.max(it[i+1].w,20),label:it[i].s+' '+it[i+1].s};
+  }
+  return null;
+}
+
+/*CORE*/
+const DOBH=/^(?:dob|d\.o\.b\.?|date\s*of\s*birth|birth\s*date|born)\s*:?$/i;
+const NAMEH=/^(?:account|account\s*name|patient|patient\s*name|name|client|client\s*name|surname|full\s*name|resident)\s*:?$/i;
+const ROLE={time:/^time$/i,doctor:/^(?:hcp|doctor|dr\.?|gp|clinician|practitioner|consultant|seen\s*by|provider|physician)$/i,recep:/^(?:taken(?:\s*by)?|receptionist|staff|user|operator|cashier|entered\s*by|processed\s*by|booked\s*by)$/i,pay:/^(?:payment|payment\s*(?:method|type)|method|tender|paid\s*by|pay\s*type)$/i,amount:/^(?:amount|total|paid|value|fee|charge)$/i};
+const TOTAL=/^\s*(?:daily\s*|grand\s*|sub-?)?total\b/i;
+const M={
+  dobtable:{name:'Patient table (name + DOB columns)',run(L){
+    let hd=null;const anchors=[];
+    L.forEach(l=>{
+      const d=l.items.find(it=>DOBH.test(it.s));
+      if(d){
+        const its=L.filter(m=>m.page===l.page&&Math.abs(m.y-l.y)<=10).flatMap(m=>m.items.map(it=>({s:it.s,c:it.x+it.w/2,y:m.y}))).sort((a,b)=>a.c-b.c);
+        const H=[];for(const it of its){const last=H[H.length-1];if(last&&Math.abs(last.c-it.c)<14&&!last.parts.some(p=>p.y===it.y))last.parts.push(it);else H.push({c:it.c,parts:[it]})}
+        H.forEach(h=>{h.parts.sort((a,b)=>b.y-a.y);h.s=h.parts.map(p=>p.s).join(' ');h.c=h.parts.reduce((s,p)=>s+p.c,0)/h.parts.length});
+        const hBot=Math.min(...its.map(i=>i.y));
+        const di=H.findIndex(h=>DOBH.test(h.s));
+        let ni=-1;H.forEach((h,i)=>{if(i<di&&NAMEH.test(h.s))ni=i});if(ni<0)ni=di-1;
+        const bounds=H.map((h,i)=>[i?(H[i-1].c+h.c)/2:-1e9,i<H.length-1?(h.c+H[i+1].c)/2:1e9]);
+        const roles={};for(const k in ROLE){const i=H.findIndex(h=>ROLE[k].test(h.s));if(i>=0)roles[k]=i}
+        hd={page:l.page,y:hBot,H,bounds,di,ni,roles,label:(ni>=0?`“${H[ni].s}” and `:'')+`“${H[di].s}”`};return}
+      if(!hd)return;
+      const [a,b]=hd.bounds[hd.di];
+      for(const it of l.items){const c=it.x+it.w/2;if(c>=a&&c<b){const m=it.s.match(DATE);if(m)anchors.push({page:l.page,y:l.y,date:m[1],hd})}}
+    });
+    const rows=anchors.map((a,k)=>{
+      const p=anchors[k-1],n=anchors[k+1];
+      const up=p&&p.page===a.page?(p.y-a.y)/2:null,dn=n&&n.page===a.page?(a.y-n.y)/2:null;
+      const half=Math.min(up??dn??25,dn??up??25,30);
+      let top=a.y+(up??half),bot=a.y-(dn??half);
+      if(a.hd.page===a.page)top=Math.min(top,a.hd.y-1);
+      const cells=a.hd.H.map(()=>[]);
+      for(const l of L){if(l.page!==a.page||l.y>top||l.y<=bot||TOTAL.test(l.text))continue;
+        for(const it of l.items){const c=it.x+it.w/2,i=a.hd.bounds.findIndex(([x,y])=>c>=x&&c<y);if(i>=0)cells[i].push(it.s)}}
+      const txt=cells.map(v=>v.join(' ').replace(/\s+/g,' ').trim());
+      const name=a.hd.ni>=0?txt[a.hd.ni].replace(new RegExp(DATE.source,'gi'),' ').replace(/\s+/g,' ').trim():'';
+      const toks=name.toLowerCase().replace(/[^a-zÀ-ɏ\s]/g,' ').split(/\s+/).filter(Boolean).sort();
+      const f={};for(const k in a.hd.roles)f[k]=txt[a.hd.roles[k]];
+      return{key:toks.join(' ')+'|'+a.date.replace(/\D/g,''),show:`${name||'(no name)'} · ${a.date}`,name:name||'(no name)',dob:a.date,f,page:a.page,line:txt.filter(Boolean).join(' · ')};
+    });
+    return{rows,note:hd?`One patient per date in the DOB column, matched on name + date of birth (columns ${hd.label}).`:'No DOB column header found.'}}},
+  column:{name:'ID column in a table',run(L){
+    const rows=[];let col=null;
+    for(const l of L){
+      const h=findHeader(l);if(h){col={a:h.a-10,b:h.b+10,label:h.label};continue}
+      if(!col)continue;
+      const v=l.items.find(i=>{const c=i.x+i.w/2;return(i.x>=col.a&&i.x<=col.b)||(c>=col.a&&c<=col.b)});
+      if(!v)continue;const s=v.s.trim();
+      if(!/\d/.test(s)||!/^[A-Za-z0-9][A-Za-z0-9 \-\/.]{2,24}$/.test(s)||/^page\b|total/i.test(s)||DATE.test(s))continue;
+      rows.push({key:norm(s),show:s,page:l.page,line:l.text});
+    }
+    return{rows,note:col?`Values under the column headed “${col.label}”.`:'No ID column header found.'}}},
+  label:{name:'Labelled ID',run(L){
+    const re=/\b(?:MRN|M\.R\.N\.?|Hospital\s*(?:No\.?|Number|ID)|Hosp\.?\s*No\.?|Patient\s*(?:ID|No\.?|Number)|NHS\s*(?:No\.?|Number)|URN|UR\s*No\.?|Chart\s*(?:No\.?|Number|#)|Medical\s*Record\s*(?:No\.?|Number)|CHI\s*(?:No\.?|Number)?)\s*[:#\-]?\s*([A-Z0-9][A-Z0-9\-\/]{2,}(?: \d{3,4}){0,2})/gi;
+    const rows=[];
+    for(const l of L)for(const m of l.text.matchAll(re)){if(!/\d/.test(m[1]))continue;rows.push({key:norm(m[1]),show:m[1],page:l.page,line:l.text})}
+    return{rows,note:'IDs written after a label such as “MRN:” or “Patient ID:”.'}}},
+  nhs:{name:'NHS number',run(L){
+    const chk=true,re=/(?<![\d])(\d{3})[ \-]?(\d{3})[ \-]?(\d{4})(?![\d])/g,rows=[];let bad=0;
+    for(const l of L)for(const m of l.text.matchAll(re)){const d=m[1]+m[2]+m[3];if(chk&&!nhsOk(d)){bad++;continue}rows.push({key:d,show:`${m[1]} ${m[2]} ${m[3]}`,page:l.page,line:l.text})}
+    return{rows,note:`10-digit NHS numbers${chk?`; ${bad} number${bad===1?'':'s'} failing the checksum ignored`:''}.`}}},
+  namedob:{name:'Name + date of birth',run(L){
+    const rows=[];
+    for(const l of L){const m=l.text.match(DATE);if(!m)continue;
+      const before=l.text.slice(0,m.index).split(/\s+/).filter(t=>/^[A-Za-z][A-Za-z'\-]+,?$/.test(t)).slice(-4);
+      if(!before.length)continue;const name=before.join(' ').replace(/,$/,'');
+      const key=before.map(t=>t.replace(/,/g,'').toLowerCase()).sort().join(' ')+'|'+m[1].replace(/[\s\/.\-]/g,'');
+      rows.push({key,show:`${name} · ${m[1]}`,page:l.page,line:l.text})}
+    return{rows,note:'Each line with a date: the words before the first date, plus that date. Works best when the date of birth is the first date on the line.'}}},
+  custom:{name:'Custom pattern',run(L){
+    const src=$('custom').value.trim();if(!src)return{rows:[],note:'Type a pattern to search for.'};
+    let re;try{re=new RegExp(src,'gi')}catch(e){return{rows:[],note:'That pattern is not valid: '+e.message,err:1}}
+    const rows=[];for(const l of L)for(const m of l.text.matchAll(re)){const v=(m[1]??m[0]).trim();if(!v)continue;rows.push({key:norm(v),show:v,page:l.page,line:l.text})}
+    return{rows,note:`Matches of /${src}/ (case-insensitive).`}}}
+};
+function pick(L,method){
+  if(method!=='auto'){const r=M[method].run(L);return{used:method,res:r}}
+  let best=null;
+  for(const k of ['column','label','nhs','dobtable']){const r=M[k].run(L);if(!best||r.rows.length>best.res.rows.length)best={used:k,res:r}}
+  if(!best.res.rows.length)best={used:'namedob',res:M.namedob.run(L)};
+  return best;
+}
+/*END*/
+
+function setStatus(t,err){const s=$('status');s.textContent=t;s.className='status'+(err?' err':'')}
+const pagesTxt=set=>{const a=[...set].sort((x,y)=>x-y);return a.join(', ')};
+
+const payKind=s=>!s?'Not stated':/cash/i.test(s)?'Cash':/card|debit|credit|visa|master|amex|contactless|laser|maestro/i.test(s)?'Card':s;
+const money=s=>{const m=(s||'').replace(/,/g,'').match(/-?\d+(?:\.\d+)?/);return m?+m[0]:null};
+function group(rows,fn){const g=new Map();for(const r of rows){const k=fn(r)||'Not stated';const e=g.get(k)||{n:0,sum:0};e.n++;e.sum+=money(r.f.amount)||0;g.set(k,e)}return g}
+function who(el,R,k){
+  if(!R.some(r=>r.f&&r.f[k])){el.textContent='—';return}
+  const g=[...group(R,r=>r.f[k])].sort((a,b)=>b[1].n-a[1].n);
+  el.innerHTML=g.map(([n,v])=>`<div class="wl"><b>${esc(n)}</b>${g.length>1?`<span class="sub">${v.n} patients</span>`:''}</div>`).join('');
+}
+function analyse(){
+  if(!LINES)return;
+  const R=pick(LINES,'auto').res.rows;
+  const map=new Map();for(const r of R){const e=map.get(r.key)||{show:r.show,n:0};e.n++;map.set(r.key,e)}
+  const unique=map.size,dups=[...map.values()].filter(e=>e.n>1);
+  const hasAmt=R.some(r=>r.f&&r.f.amount),hasPay=R.some(r=>r.f&&r.f.pay);
+  const cur=((R.find(r=>r.f&&/[€£$]/.test(r.f.amount||''))||{f:{amount:''}}).f.amount.match(/[€£$]/)||[''])[0];
+  const fmt=n=>cur+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+  $('total').textContent=unique;
+  const us=$('uniqueSub');us.className='sub'+(dups.length?' warn':'');
+  us.textContent=!R.length?'none found':`${R.length} transaction${R.length===1?'':'s'}`;
+  const pay=group(R.filter(r=>r.f),r=>payKind(r.f.pay)),cd=pay.get('Card'),cs=pay.get('Cash');
+  $('card').textContent=hasPay&&hasAmt?fmt(cd?cd.sum:0):'—';
+  $('cash').textContent=hasPay&&hasAmt?fmt(cs?cs.sum:0):'—';
+  who($('doc'),R,'doctor');who($('rec'),R,'recep');
+  $('dups').innerHTML=dups.length?`<p class="dupl">Listed more than once: ${dups.map(e=>`${esc(e.show)} (${e.n}×)`).join(', ')}</p>`:'';
+  if(!R.length)setStatus('No patients found in this report.',1);
+}
+
+async function load(f){
+  if(!f)return;
+  if(!ok){setStatus('The PDF reader could not load. Check your connection and reload the page.',1);return}
+  if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){setStatus('That file is not a PDF.',1);return}
+  FILE=f.name;$('fname').textContent=f.name;LINES=null;$('dups').innerHTML='';
+  try{
+    LINES=await readPdf(new Uint8Array(await f.arrayBuffer()));
+    if(!LINES.length){setStatus('This PDF has no readable text — it is probably a scanned image. It needs to be run through OCR (text recognition) first.',1);LINES=null;return}
+    setStatus('');analyse();
+  }catch(e){setStatus('Could not read this PDF: '+(e&&e.message||e),1)}
+}
+
+const drop=$('drop');
+$('file').addEventListener('change',e=>load(e.target.files[0]));
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>load(e.dataTransfer.files[0]));
+
+}
+</script>
+</body>
+</html>

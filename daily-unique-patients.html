@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daily Unique Patients</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, practical — checking last month's tracker, clinic by clinic.
+   IDEA: a tracker column: one row per day, the unique-patient count beside each date.
+   PICTURE: the working tool: drop bar, clinic + range, the day column ready to copy.
+   COLOUR and TYPE: off-white, sage accent, soft rose for days with duplicates; DM Sans.
+   LAYOUT: one narrow column — drop, header with copy button, compact day rows. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f7f5,#15191a);--ink:light-dark(#2c3533,#e3e8e6);--mute:light-dark(#6c7773,#9aa6a2);
+--card:light-dark(#ffffff,#1c2224);--line:light-dark(#e3e7e5,#2b3336);
+--em:light-dark(#5b8c7b,#8fbfae);--ems:light-dark(#edf4f1,#1f2d28);
+--pk:light-dark(#f7eef0,#2c2326);--pkk:light-dark(#8e4d5e,#e2adbb)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:20px max(4vw,16px)}
+.wrap{max-width:640px;margin:0 auto}
+h1{font-size:24px;line-height:1.15;font-weight:600;margin:0 0 12px}
+.drop{background:var(--ems);border:1.5px dashed light-dark(#b9d0c6,#3d5249);border-radius:12px;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;cursor:pointer;position:relative;transition:background .2s,border-color .2s}
+.drop.over{border-color:var(--em);background:light-dark(#e3efe9,#243630)}
+.drop strong{font-size:16px;font-weight:600}
+.drop .hint{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop:focus-within{outline:2px solid var(--em);outline-offset:3px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:500 15px "DM Sans",sans-serif;cursor:pointer}
+.btn.pri{background:var(--em);border-color:transparent;color:light-dark(#fff,#15191a);font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--em);outline-offset:2px}
+select{font:14px "DM Sans",sans-serif;min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 16px;margin:14px 0 10px}
+.hd{font-size:14px;color:var(--mute)}.hd b{display:block;font-size:26px;line-height:1.1;color:var(--ink);font-weight:700}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.opt{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.status{font-size:14px;color:var(--mute);margin-top:6px}.status:empty{display:none}
+.alert{margin:0 0 10px;padding:10px 14px;background:var(--pk);color:var(--pkk);border-radius:10px;font-size:14px}
+.alert:empty{display:none}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:2px 12px;padding:5px 16px;border-bottom:1px solid var(--line);align-items:baseline}
+.row:last-child{border-bottom:0}
+.row .d{font-variant-numeric:tabular-nums;white-space:nowrap}
+.row .d small{color:var(--mute);font-size:13px}
+.row .n{font-size:12.5px;color:var(--mute)}
+.row .n.bad{color:var(--pkk);font-weight:500}
+.row .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;min-width:2.5em}
+.row.closed .v,.row.closed .d{color:var(--mute);font-weight:400}
+.row.dup{background:var(--pk)}
+.th{font-size:12.5px;color:var(--mute);background:light-dark(#fafbfa,#1f2628)}
+.th .v{font-size:12.5px;font-weight:500}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:10px 16px;font-weight:600;background:light-dark(#fafbfa,#1f2628);border-top:1px solid var(--line);flex-wrap:wrap}
+textarea{width:100%;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:10px}
+#fallback{margin-bottom:10px}
+.priv{margin:14px 0 0;font-size:12px;color:var(--mute)}
+@media(max-width:480px){.row{grid-template-columns:6.5em minmax(0,1fr) auto;padding:5px 12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1>Daily unique patients</h1>
+  <label class="drop" id="drop">
+    <span class="btn pri" aria-hidden="true">Choose PDF</span>
+    <span><strong>Drop one clinic's report here</strong> <span class="hint" id="fname">any date range</span></span>
+    <input type="file" id="file" accept="application/pdf,.pdf" aria-label="Choose a report PDF">
+  </label>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+
+  <div class="bar">
+    <div class="hd">Clinic<b id="clinic">—</b><span id="range"></span></div>
+    <div class="acts">
+      <label class="opt">Days with no patients
+        <select id="empty"><option value="0">show 0</option><option value="blank">leave blank</option><option value="skip">leave out</option></select>
+      </label>
+      <button class="btn pri" id="copy" type="button" disabled>Copy unique patients</button>
+    </div>
+  </div>
+  <div id="fallback" hidden><p class="hd" style="margin:0 0 6px">Copying was blocked here. The numbers are selected below: press Ctrl+C (⌘C on Mac).</p><textarea id="fbText" rows="8" readonly></textarea></div>
+  <div class="alert" id="alert"></div>
+  <div class="list" id="list"></div>
+  <p class="priv">The report is read in your browser only. Nothing is uploaded or saved. A patient counts once per day, matched on name + date of birth. Only the numbers are copied, one per day in date order.</p>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ok=typeof pdfjsLib!=='undefined';
+if(ok)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+let DATA=null;
+
+/*CORE*/
+const DOBH=/^(?:dob|d\.o\.b\.?|date\s*of\s*birth|birth\s*date)\s*:?$/i;
+const NAMEH=/^(?:account|account\s*name|patient|patient\s*name|name|client|client\s*name|surname|full\s*name)\s*:?$/i;
+const DATE1=/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/;
+const DAYH=/Payment\s*Summary\b(?!.*Daily).*?(\d{1,2}\/\d{1,2}\/\d{4})/i;
+const SKIP=/^\s*(?:daily\s*|grand\s*|sub-?)?total\b|Payment\s*Summary/i;
+const p2=n=>String(n).padStart(2,'0');
+const nd=s=>{const m=s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?`${p2(m[1])}/${p2(m[2])}/${m[3]}`:s};
+const toD=s=>{const [d,m,y]=s.split('/').map(Number);return new Date(Date.UTC(y,m-1,d))};
+const fromD=d=>`${p2(d.getUTCDate())}/${p2(d.getUTCMonth()+1)}/${d.getUTCFullYear()}`;
+function analyse(L){
+  const text=L.map(l=>l.text).join('\n');
+  const loc=text.match(/Location:\s*([^\n]+?)\s*(?:Generated:.*)?$/im);
+  const clinic=(loc?loc[1]:(L[0]?L[0].text:'').replace(/\s*\(.*$/,'')).trim();
+  const rg=text.match(/(\d{1,2}\/\d{1,2}\/\d{4})\s*to\s*(\d{1,2}\/\d{1,2}\/\d{4})/i);
+  const range=rg?[nd(rg[1]),nd(rg[2])]:null;
+  const anyDay=L.some(l=>DAYH.test(l.text));
+  let hd=null,day=anyDay?null:'all',firstHd=-1;const anchors=[];
+  L.forEach((l,i)=>{
+    const dh=l.text.match(DAYH);if(dh){day=nd(dh[1]);return}
+    const d=l.items.find(it=>DOBH.test(it.s));
+    if(d){
+      if(firstHd<0)firstHd=i;
+      const its=L.filter(m=>m.page===l.page&&Math.abs(m.y-l.y)<=10).flatMap(m=>m.items.map(it=>({s:it.s,c:it.x+it.w/2,y:m.y}))).sort((a,b)=>a.c-b.c);
+      const H=[];for(const it of its){const last=H[H.length-1];if(last&&Math.abs(last.c-it.c)<14&&!last.parts.some(p=>p.y===it.y))last.parts.push(it);else H.push({c:it.c,parts:[it]})}
+      H.forEach(h=>{h.parts.sort((a,b)=>b.y-a.y);h.s=h.parts.map(p=>p.s).join(' ');h.c=h.parts.reduce((s,p)=>s+p.c,0)/h.parts.length});
+      const di=H.findIndex(h=>DOBH.test(h.s));
+      let ni=-1;H.forEach((h,k)=>{if(k<di&&NAMEH.test(h.s))ni=k});if(ni<0)ni=di-1;
+      const bounds=H.map((h,k)=>[k?(H[k-1].c+h.c)/2:-1e9,k<H.length-1?(h.c+H[k+1].c)/2:1e9]);
+      hd={page:l.page,y:Math.min(...its.map(x=>x.y)),bounds,di,ni};return}
+    if(!hd||!day)return;
+    const [a,b]=hd.bounds[hd.di];
+    for(const it of l.items){const c=it.x+it.w/2;if(c>=a&&c<b&&DATE1.test(it.s.trim()))anchors.push({page:l.page,y:l.y,dob:it.s.trim(),hd,day})}
+  });
+  const rows=anchors.map((a,k)=>{
+    const p=anchors[k-1],n=anchors[k+1];
+    const up=p&&p.page===a.page?(p.y-a.y)/2:null,dn=n&&n.page===a.page?(a.y-n.y)/2:null;
+    const half=Math.min(up??dn??18,dn??up??18,18);
+    let top=a.y+Math.min(up??half,30),bot=a.y-Math.min(dn??half,30);
+    if(a.hd.page===a.page)top=Math.min(top,a.hd.y-1);
+    const parts=[];
+    for(const l of L){if(l.page!==a.page||l.y>top||l.y<=bot||SKIP.test(l.text)||l.items.some(it=>DOBH.test(it.s)))continue;
+      for(const it of l.items){const c=it.x+it.w/2,i=a.hd.bounds.findIndex(([x,y])=>c>=x&&c<y);if(i===a.hd.ni)parts.push(it.s)}}
+    const name=parts.join(' ').replace(/\s+/g,' ').trim();
+    const toks=name.toLowerCase().replace(/[^a-zÀ-ɏ\s]/g,' ').split(/\s+/).filter(Boolean).sort();
+    const dm=a.dob.match(DATE1);
+    return{day:a.day,name,key:toks.join(' ')+'|'+p2(dm[1])+p2(dm[2])+dm[3]};
+  });
+  // expected transactions per day from the report's own daily summary (before the first patient table)
+  const exp={};
+  L.slice(0,firstHd<0?L.length:firstHd).forEach(l=>{const m=l.text.match(/(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d+)\s+[€£$]/);if(m&&!/\bto\b/i.test(l.text))exp[nd(m[1])]=+m[2]});
+  const days=new Map();
+  for(const r of rows){const e=days.get(r.day)||{rows:0,keys:new Map()};e.rows++;e.keys.set(r.key,(e.keys.get(r.key)||0)+1);days.set(r.day,e)}
+  let list;
+  if(range&&anyDay){list=[];for(let d=toD(range[0]);d<=toD(range[1]);d=new Date(d.getTime()+864e5))list.push(fromD(d))}
+  else list=[...days.keys()].sort((a,b)=>a==='all'?0:toD(a)-toD(b));
+  for(const k of days.keys())if(!list.includes(k))list.push(k);
+  const out=list.map(d=>{const e=days.get(d);const dups=e?[...e.keys].filter(([,n])=>n>1).length:0;
+    return{date:d,rows:e?e.rows:0,unique:e?e.keys.size:0,dups,expected:exp[d]??null,
+      names:e?rows.filter(r=>r.day===d).reduce((m,r)=>(e.keys.get(r.key)>1&&!m.includes(r.name)&&m.push(r.name),m),[]):[]}});
+  return{clinic,range,days:out,anyDay,total:rows.length};
+}
+/*END*/
+
+async function readLines(buf){
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;const out=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    $('status').textContent=`Reading page ${p} of ${pdf.numPages}…`;
+    const tc=await (await pdf.getPage(p)).getTextContent();const rows=[];
+    for(const it of tc.items){const s=(it.str||'').trim();if(!s)continue;const x=it.transform[4],y=it.transform[5],w=it.width||0;
+      let r=rows.find(r=>Math.abs(r.y-y)<=3);if(!r){r={y,items:[]};rows.push(r)}r.items.push({x,w,s})}
+    rows.sort((a,b)=>b.y-a.y);
+    for(const r of rows){r.items.sort((a,b)=>a.x-b.x);out.push({page:p,y:r.y,items:r.items,text:r.items.map(i=>i.s).join(' ')})}
+  }
+  return out;
+}
+const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const label=d=>d==='all'?'Whole report':`<small>${WD[toD(d).getUTCDay()]}</small> ${d.slice(0,5)}`;
+
+function visible(){const m=$('empty').value;return DATA?DATA.days.filter(d=>m!=='skip'||d.rows>0):[]}
+function render(){
+  if(!DATA){$('list').innerHTML='';return}
+  const m=$('empty').value,V=visible();
+  $('clinic').textContent=DATA.clinic||'Unknown clinic';
+  $('range').textContent=DATA.range?`${DATA.range[0]} to ${DATA.range[1]}`:'';
+  const bad=V.filter(d=>d.expected!=null&&d.expected!==d.rows);
+  const al=[];
+  if(!DATA.total)al.push('No patient rows were found in this report. Send this PDF to Claude to adjust the reader.');
+  if(bad.length)al.push(`On ${bad.length} day${bad.length===1?'':'s'} the number of rows read doesn't match the report's own transaction count, so check those days by hand.`);
+  if(!DATA.anyDay&&DATA.total)al.push('This report has no per-day sections, so it is counted as one block.');
+  $('alert').textContent=al.join(' ');
+  const rows=V.map(d=>{
+    const v=d.rows===0&&m==='blank'?'':d.unique;
+    const chk=d.expected==null?'':d.expected===d.rows?'':` · report says ${d.expected}`;
+    const note=d.rows===0?'no patients':`${d.rows} transaction${d.rows===1?'':'s'}${d.dups?` · <span class="bad">${d.dups} patient${d.dups===1?'':'s'} twice: ${esc(d.names.join(', '))}</span>`:''}${chk?`<span class="bad">${esc(chk)}</span>`:''}`;
+    return`<div class="row${d.rows===0?' closed':''}${d.dups||chk?' dup':''}"><span class="d">${label(d.date)}</span><span class="n${chk?' bad':''}">${note}</span><span class="v">${v===''?'·':v}</span></div>`}).join('');
+  const tu=V.reduce((s,d)=>s+d.unique,0),tr=V.reduce((s,d)=>s+d.rows,0);
+  $('list').innerHTML=`<div class="row th"><span>Date</span><span>Check</span><span class="v">Unique</span></div>${rows}<div class="tot"><span>${V.length} days · ${tr} transactions</span><span>${tu} unique patient-days</span></div>`;
+  $('copy').disabled=!V.length;
+}
+
+async function load(f){
+  if(!f)return;
+  if(!ok){$('status').textContent='The PDF reader could not load. Check your connection and reload the page.';return}
+  $('fname').textContent=f.name;$('fallback').hidden=true;DATA=null;render();
+  try{DATA=analyse(await readLines(new Uint8Array(await f.arrayBuffer())));$('status').textContent='';}
+  catch(e){$('status').textContent='Could not read this PDF: '+(e&&e.message||e)}
+  render();
+}
+const drop=$('drop');
+$('file').addEventListener('change',e=>{load(e.target.files[0]);e.target.value=''});
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>load(e.dataTransfer.files[0]));
+$('empty').addEventListener('change',render);
+$('copy').addEventListener('click',async()=>{
+  const m=$('empty').value;
+  const txt=visible().map(d=>d.rows===0&&m==='blank'?'':String(d.unique)).join('\n');
+  const b=$('copy');
+  try{await navigator.clipboard.writeText(txt);b.textContent='Copied ✓';$('fallback').hidden=true}
+  catch(e){$('fallback').hidden=false;const t=$('fbText');t.value=txt;t.focus();t.select();b.textContent='Select & copy below'}
+  setTimeout(()=>b.textContent='Copy unique patients',2000);
+});
+}
+</script>
+</body>
+</html>
