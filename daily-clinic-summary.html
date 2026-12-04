@@ -22,7 +22,7 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "DM Sans",system-ui,sans-serif;overflow-x:clip}
 .band{padding:16px max(3vw,14px)}
-.wrap{max-width:1120px;margin:0 auto}
+.wrap{max-width:1240px;margin:0 auto}
 .home{display:inline-flex;align-items:center;min-height:30px;font-size:14px;font-weight:500;color:var(--mute);text-decoration:none}.home:hover,.home:focus-visible{color:var(--ink);text-decoration:underline}
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-bottom:10px}
 h1{font-size:24px;line-height:1.15;font-weight:600;margin:0}
@@ -39,12 +39,15 @@ h1{font-size:24px;line-height:1.15;font-weight:600;margin:0}
 .status{font-size:13px;color:var(--mute);margin:6px 0 0}.status:empty{display:none}
 .alert{margin:8px 0 0;padding:8px 12px;background:var(--pk);color:var(--pkk);border-radius:10px;font-size:14px}.alert:empty{display:none}
 .tw{margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-table{border-collapse:collapse;width:100%;font-size:15px}
-th{font-size:12.5px;font-weight:500;color:var(--mute);text-align:left;padding:7px 12px;background:var(--head);border-bottom:1px solid var(--line);white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:15px;table-layout:fixed}
+td{overflow-wrap:anywhere}
+tr.has td{border-bottom:0}
+tr.nt td{padding:0 12px 6px;font-size:12.5px;color:var(--pkk);font-weight:500;background:var(--pk)}
+th{font-size:12.5px;font-weight:500;color:var(--mute);text-align:left;padding:7px 12px;background:var(--head);border-bottom:1px solid var(--line)}
 td{padding:4px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
 tbody tr:last-child td{border-bottom:0}
 th.n,td.n{text-align:right}
-td.c{font-weight:600;white-space:nowrap}
+td.c{font-weight:600}
 tr.miss td{color:var(--mute)}tr.warn td{background:var(--pk)}
 .v{font:inherit;color:inherit;background:none;border:0;border-radius:6px;padding:3px 6px;margin:0 -6px;cursor:copy;text-align:inherit;user-select:all}
 .v:hover{background:var(--ems)}.v:focus-visible{outline:2px solid var(--em)}
@@ -58,7 +61,7 @@ details{margin-top:14px;font-size:14px;color:var(--mute)}
 summary{cursor:pointer;min-height:34px;display:flex;align-items:center}
 textarea{width:100%;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:10px}
 .priv{margin:12px 0 0;font-size:12px;color:var(--mute)}
-@media(max-width:700px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding:8px 12px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-weight:400}tfoot tr{display:grid}tfoot td{padding:2px 12px;text-align:start}tfoot td:empty{display:none}}
+@media(max-width:700px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding:8px 12px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-weight:400}tr.nt td{padding-inline-start:0}tr.nt td::before{display:none}tfoot tr{display:grid}tfoot td{padding:2px 12px;text-align:start}tfoot td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -77,7 +80,7 @@ textarea{width:100%;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1
   </label>
   <div class="status" id="status" role="status" aria-live="polite"></div>
   <div class="alert" id="alert"></div>
-  <div class="tw"><table class="stack"><thead><tr><th>Clinic</th><th class="n">Card</th><th class="n">Cash</th><th class="n">Patients</th><th>Doctor</th><th>Receptionist</th></tr></thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table></div>
+  <div class="tw"><table class="stack"><colgroup><col style="width:15%"><col style="width:12%"><col style="width:11%"><col style="width:11%"><col style="width:25.5%"><col style="width:25.5%"></colgroup><thead><tr><th>Clinic</th><th class="n">Card</th><th class="n">Cash</th><th class="n">Patients</th><th>Doctor</th><th>Receptionist</th></tr></thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table></div>
   <p class="priv">Click any figure or name to copy it. Patients = unique patients (transactions in small type). Reports are read in your browser only; nothing is uploaded or saved. <button class="btn" id="clear" type="button" style="min-height:30px;margin-left:6px" disabled>Start again</button></p>
   <details><summary>Clinic list and order</summary>
     <p style="margin:4px 0 6px">One clinic per line, in the same order as your spreadsheet. Shared with the Weekly Clinic Totals tool and remembered in this browser.</p>
@@ -263,8 +266,8 @@ function render(){
   $('rows').innerHTML=CLINICS.map(c=>{const r=RES.get(c);
     if(!r)return`<tr class="${RES.size?'miss warn':'miss'}"><td class="c">${esc(c)}</td><td class="n">${RES.size?'no report':''}</td><td></td><td></td><td></td><td></td></tr>`;
     n++;tc+=r.card||0;th+=r.cash||0;tp+=r.unique;
-    const note=r.issues.length?`<span class="note">${esc(r.issues.join(' · '))}</span>`:'';
-    return`<tr class="${r.issues.length?'warn':''}"><td class="c">${esc(c)}${note}</td><td class="n">${r.card==null?'—':cell(fmt(r.card))}</td><td class="n">${r.cash==null?'—':cell(fmt(r.cash))}</td><td class="n">${cell(String(r.unique))}<span class="tx">${r.tx} tx</span></td><td>${r.doctors.map(d=>cell(d)).join('<br>')||'—'}</td><td>${r.receps.map(d=>cell(d)).join('<br>')||'—'}</td></tr>`}).join('');
+    const note=r.issues.length?`<tr class="nt"><td colspan="6">${esc(r.issues.join(' · '))}</td></tr>`:'';
+    return`<tr class="${r.issues.length?'warn has':''}"><td class="c">${esc(c)}</td><td class="n">${r.card==null?'—':cell(fmt(r.card))}</td><td class="n">${r.cash==null?'—':cell(fmt(r.cash))}</td><td class="n">${cell(String(r.unique))}<span class="tx">${r.tx} tx</span></td><td>${r.doctors.map(d=>cell(d)).join('<br>')||'—'}</td><td>${r.receps.map(d=>cell(d)).join('<br>')||'—'}</td></tr>${note}`}).join('');
   $('foot').innerHTML=n?`<tr><td>${n} of ${CLINICS.length} clinics</td><td class="n">${esc(fmt(tc))}</td><td class="n">${esc(fmt(th))}</td><td class="n">${tp}</td><td></td><td></td></tr>`:'';
   $('clear').disabled=!RES.size&&!OTHER.length;
 }
