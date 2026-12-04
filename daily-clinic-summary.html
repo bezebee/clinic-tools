@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daily Clinic Summary</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, practical — the morning entry for all 15 clinics on one page.
+   IDEA: the Lodgment report itself: one row per clinic, figures ready to lift across.
+   PICTURE: the working tool: drop bar, then a 15-row table of click-to-copy figures.
+   COLOUR and TYPE: off-white, sage accent, soft rose for rows to check; DM Sans.
+   LAYOUT: one compact table that fits a laptop screen; totals at the foot. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f7f5,#15191a);--ink:light-dark(#2c3533,#e3e8e6);--mute:light-dark(#6c7773,#9aa6a2);
+--card:light-dark(#ffffff,#1c2224);--line:light-dark(#e3e7e5,#2b3336);--head:light-dark(#fafbfa,#1f2628);
+--em:light-dark(#5b8c7b,#8fbfae);--ems:light-dark(#edf4f1,#1f2d28);
+--pk:light-dark(#f7eef0,#2c2326);--pkk:light-dark(#8e4d5e,#e2adbb)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:16px max(3vw,14px)}
+.wrap{max-width:1120px;margin:0 auto}
+.home{display:inline-flex;align-items:center;min-height:30px;font-size:14px;font-weight:500;color:var(--mute);text-decoration:none}.home:hover,.home:focus-visible{color:var(--ink);text-decoration:underline}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-bottom:10px}
+h1{font-size:24px;line-height:1.15;font-weight:600;margin:0}
+.day{font-size:14px;color:var(--mute)}.day b{font-size:20px;color:var(--ink);font-weight:700;margin-left:6px}
+.drop{background:var(--ems);border:1.5px dashed light-dark(#b9d0c6,#3d5249);border-radius:12px;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;cursor:pointer;position:relative;transition:background .2s,border-color .2s}
+.drop.over{border-color:var(--em);background:light-dark(#e3efe9,#243630)}
+.drop strong{font-size:15px;font-weight:600}.drop .hint{color:var(--mute);font-size:14px}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop:focus-within{outline:2px solid var(--em);outline-offset:3px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:500 14px "DM Sans",sans-serif;cursor:pointer}
+.btn.pri{background:var(--em);border-color:transparent;color:light-dark(#fff,#15191a);font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,textarea:focus-visible{outline:2px solid var(--em);outline-offset:2px}
+.status{font-size:13px;color:var(--mute);margin:6px 0 0}.status:empty{display:none}
+.alert{margin:8px 0 0;padding:8px 12px;background:var(--pk);color:var(--pkk);border-radius:10px;font-size:14px}.alert:empty{display:none}
+.tw{margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-size:12.5px;font-weight:500;color:var(--mute);text-align:left;padding:7px 12px;background:var(--head);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:4px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+th.n,td.n{text-align:right}
+td.c{font-weight:600;white-space:nowrap}
+tr.miss td{color:var(--mute)}tr.warn td{background:var(--pk)}
+.v{font:inherit;color:inherit;background:none;border:0;border-radius:6px;padding:3px 6px;margin:0 -6px;cursor:copy;text-align:inherit;user-select:all}
+.v:hover{background:var(--ems)}.v:focus-visible{outline:2px solid var(--em)}
+.v.ok{background:var(--em);color:light-dark(#fff,#15191a)}
+td.n .v{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tx{font-size:12px;color:var(--mute);margin-left:4px;white-space:nowrap}
+.note{display:block;font-size:12px;color:var(--pkk);font-weight:500}
+tfoot td{background:var(--head);font-weight:600;border-top:1px solid var(--line);border-bottom:0;padding:8px 12px}
+tfoot td.n{font-variant-numeric:tabular-nums}
+details{margin-top:14px;font-size:14px;color:var(--mute)}
+summary{cursor:pointer;min-height:34px;display:flex;align-items:center}
+textarea{width:100%;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:10px}
+.priv{margin:12px 0 0;font-size:12px;color:var(--mute)}
+@media(max-width:700px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding:8px 12px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-weight:400}tfoot tr{display:grid}tfoot td{padding:2px 12px;text-align:start}tfoot td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <a class="home" href="./">&larr; All tools</a>
+  <div class="top">
+    <h1>Daily clinic summary</h1>
+    <div class="day">Report date<b id="day">—</b></div>
+  </div>
+  <label class="drop" id="drop">
+    <span class="btn pri" aria-hidden="true">Choose PDFs</span>
+    <span><strong>Drop all of today's Medrexo reports here</strong> <span class="hint" id="hint">select all 15 at once</span></span>
+    <input type="file" id="file" accept="application/pdf,.pdf" multiple aria-label="Choose daily report PDFs">
+  </label>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+  <div class="alert" id="alert"></div>
+  <div class="tw"><table class="stack"><thead><tr><th>Clinic</th><th class="n">Card</th><th class="n">Cash</th><th class="n">Patients</th><th>Doctor</th><th>Receptionist</th></tr></thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table></div>
+  <p class="priv">Click any figure or name to copy it. Patients = unique patients (transactions in small type). Reports are read in your browser only; nothing is uploaded or saved. <button class="btn" id="clear" type="button" style="min-height:30px;margin-left:6px" disabled>Start again</button></p>
+  <details><summary>Clinic list and order</summary>
+    <p style="margin:4px 0 6px">One clinic per line, in the same order as your spreadsheet. Shared with the Weekly Clinic Totals tool and remembered in this browser.</p>
+    <textarea id="clinics" rows="16" spellcheck="false"></textarea>
+    <p style="margin:6px 0 0"><button class="btn" id="resetClinics" type="button">Reset to default list</button></p>
+  </details>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ok=typeof pdfjsLib!=='undefined';
+if(ok)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const setStatus=t=>{$('status').textContent=t};
+const LABEL=/^(?:mrn|m\.r\.n\.?|hospital\s*(?:no\.?|number|id)|hosp\.?\s*no\.?|patient\s*(?:id|no\.?|number)|nhs\s*(?:no\.?|number)|urn|ur\s*(?:no\.?|number)|chart\s*(?:no\.?|number|#)|pid|medical\s*record\s*(?:no\.?|number)|chi\s*(?:no\.?|number)?|client\s*id|id)\s*:?$/i;
+const DATE=/\b(\d{1,2}[\/.\-]\d{1,2}[\/.\-](?:\d{4}|\d{2})|\d{4}-\d{2}-\d{2}|\d{1,2}[ \-](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[ \-]\d{2,4})\b/i;
+const norm=s=>s.toUpperCase().replace(/[\s\-\/.]/g,'');
+const nhsOk=d=>{let s=0;for(let i=0;i<9;i++)s+=+d[i]*(10-i);let r=11-s%11;if(r===11)r=0;return r!==10&&r===+d[9]};
+
+async function readPdf(buf){
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;const out=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    setStatus(`Reading page ${p} of ${pdf.numPages}…`);
+    const tc=await (await pdf.getPage(p)).getTextContent();const rows=[];
+    for(const it of tc.items){const s=(it.str||'').trim();if(!s)continue;
+      const x=it.transform[4],y=it.transform[5],w=it.width||0;
+      let r=rows.find(r=>Math.abs(r.y-y)<=3);if(!r){r={y,items:[]};rows.push(r)}r.items.push({x,w,s})}
+    rows.sort((a,b)=>b.y-a.y);
+    for(const r of rows){r.items.sort((a,b)=>a.x-b.x);out.push({page:p,y:r.y,items:r.items,text:r.items.map(i=>i.s).join(' ')})}
+  }
+  return out;
+}
+
+function findHeader(l){
+  const it=l.items;
+  for(let i=0;i<it.length;i++){
+    if(LABEL.test(it[i].s)&&!/^id$/i.test(it[i].s)||(/^id$/i.test(it[i].s)&&l.items.length>2))return{a:it[i].x,b:it[i].x+Math.max(it[i].w,30),label:it[i].s};
+    if(it[i+1]&&LABEL.test(it[i].s+' '+it[i+1].s))return{a:it[i].x,b:it[i+1].x+Math.max(it[i+1].w,20),label:it[i].s+' '+it[i+1].s};
+  }
+  return null;
+}
+
+/*CORE*/
+const DOBH=/^(?:dob|d\.o\.b\.?|date\s*of\s*birth|birth\s*date|born)\s*:?$/i;
+const NAMEH=/^(?:account|account\s*name|patient|patient\s*name|name|client|client\s*name|surname|full\s*name|resident)\s*:?$/i;
+const ROLE={time:/^time$/i,doctor:/^(?:hcp|doctor|dr\.?|gp|clinician|practitioner|consultant|seen\s*by|provider|physician)$/i,recep:/^(?:taken(?:\s*by)?|receptionist|staff|user|operator|cashier|entered\s*by|processed\s*by|booked\s*by)$/i,pay:/^(?:payment|payment\s*(?:method|type)|method|tender|paid\s*by|pay\s*type)$/i,amount:/^(?:amount|total|paid|value|fee|charge)$/i};
+const TOTAL=/^\s*(?:daily\s*|grand\s*|sub-?)?total\b/i;
+const M={
+  dobtable:{name:'Patient table (name + DOB columns)',run(L){
+    let hd=null;const anchors=[];
+    L.forEach(l=>{
+      const d=l.items.find(it=>DOBH.test(it.s));
+      if(d){
+        const its=L.filter(m=>m.page===l.page&&Math.abs(m.y-l.y)<=10).flatMap(m=>m.items.map(it=>({s:it.s,c:it.x+it.w/2,y:m.y}))).sort((a,b)=>a.c-b.c);
+        const H=[];for(const it of its){const last=H[H.length-1];if(last&&Math.abs(last.c-it.c)<14&&!last.parts.some(p=>p.y===it.y))last.parts.push(it);else H.push({c:it.c,parts:[it]})}
+        H.forEach(h=>{h.parts.sort((a,b)=>b.y-a.y);h.s=h.parts.map(p=>p.s).join(' ');h.c=h.parts.reduce((s,p)=>s+p.c,0)/h.parts.length});
+        const hBot=Math.min(...its.map(i=>i.y));
+        const di=H.findIndex(h=>DOBH.test(h.s));
+        let ni=-1;H.forEach((h,i)=>{if(i<di&&NAMEH.test(h.s))ni=i});if(ni<0)ni=di-1;
+        const bounds=H.map((h,i)=>[i?(H[i-1].c+h.c)/2:-1e9,i<H.length-1?(h.c+H[i+1].c)/2:1e9]);
+        const roles={};for(const k in ROLE){const i=H.findIndex(h=>ROLE[k].test(h.s));if(i>=0)roles[k]=i}
+        hd={page:l.page,y:hBot,H,bounds,di,ni,roles,label:(ni>=0?`“${H[ni].s}” and `:'')+`“${H[di].s}”`};return}
+      if(!hd)return;
+      const [a,b]=hd.bounds[hd.di];
+      for(const it of l.items){const c=it.x+it.w/2;if(c>=a&&c<b){const m=it.s.match(DATE);if(m)anchors.push({page:l.page,y:l.y,date:m[1],hd})}}
+    });
+    const rows=anchors.map((a,k)=>{
+      const p=anchors[k-1],n=anchors[k+1];
+      const up=p&&p.page===a.page?(p.y-a.y)/2:null,dn=n&&n.page===a.page?(a.y-n.y)/2:null;
+      const half=Math.min(up??dn??25,dn??up??25,30);
+      let top=a.y+(up??half),bot=a.y-(dn??half);
+      if(a.hd.page===a.page)top=Math.min(top,a.hd.y-1);
+      const cells=a.hd.H.map(()=>[]);
+      for(const l of L){if(l.page!==a.page||l.y>top||l.y<=bot||TOTAL.test(l.text))continue;
+        for(const it of l.items){const c=it.x+it.w/2,i=a.hd.bounds.findIndex(([x,y])=>c>=x&&c<y);if(i>=0)cells[i].push(it.s)}}
+      const txt=cells.map(v=>v.join(' ').replace(/\s+/g,' ').trim());
+      const name=a.hd.ni>=0?txt[a.hd.ni].replace(new RegExp(DATE.source,'gi'),' ').replace(/\s+/g,' ').trim():'';
+      const toks=name.toLowerCase().replace(/[^a-zÀ-ɏ\s]/g,' ').split(/\s+/).filter(Boolean).sort();
+      const f={};for(const k in a.hd.roles)f[k]=txt[a.hd.roles[k]];
+      return{key:toks.join(' ')+'|'+a.date.replace(/\D/g,''),show:`${name||'(no name)'} · ${a.date}`,name:name||'(no name)',dob:a.date,f,page:a.page,line:txt.filter(Boolean).join(' · ')};
+    });
+    return{rows,note:hd?`One patient per date in the DOB column, matched on name + date of birth (columns ${hd.label}).`:'No DOB column header found.'}}},
+  column:{name:'ID column in a table',run(L){
+    const rows=[];let col=null;
+    for(const l of L){
+      const h=findHeader(l);if(h){col={a:h.a-10,b:h.b+10,label:h.label};continue}
+      if(!col)continue;
+      const v=l.items.find(i=>{const c=i.x+i.w/2;return(i.x>=col.a&&i.x<=col.b)||(c>=col.a&&c<=col.b)});
+      if(!v)continue;const s=v.s.trim();
+      if(!/\d/.test(s)||!/^[A-Za-z0-9][A-Za-z0-9 \-\/.]{2,24}$/.test(s)||/^page\b|total/i.test(s)||DATE.test(s))continue;
+      rows.push({key:norm(s),show:s,page:l.page,line:l.text});
+    }
+    return{rows,note:col?`Values under the column headed “${col.label}”.`:'No ID column header found.'}}},
+  label:{name:'Labelled ID',run(L){
+    const re=/\b(?:MRN|M\.R\.N\.?|Hospital\s*(?:No\.?|Number|ID)|Hosp\.?\s*No\.?|Patient\s*(?:ID|No\.?|Number)|NHS\s*(?:No\.?|Number)|URN|UR\s*No\.?|Chart\s*(?:No\.?|Number|#)|Medical\s*Record\s*(?:No\.?|Number)|CHI\s*(?:No\.?|Number)?)\s*[:#\-]?\s*([A-Z0-9][A-Z0-9\-\/]{2,}(?: \d{3,4}){0,2})/gi;
+    const rows=[];
+    for(const l of L)for(const m of l.text.matchAll(re)){if(!/\d/.test(m[1]))continue;rows.push({key:norm(m[1]),show:m[1],page:l.page,line:l.text})}
+    return{rows,note:'IDs written after a label such as “MRN:” or “Patient ID:”.'}}},
+  nhs:{name:'NHS number',run(L){
+    const chk=true,re=/(?<![\d])(\d{3})[ \-]?(\d{3})[ \-]?(\d{4})(?![\d])/g,rows=[];let bad=0;
+    for(const l of L)for(const m of l.text.matchAll(re)){const d=m[1]+m[2]+m[3];if(chk&&!nhsOk(d)){bad++;continue}rows.push({key:d,show:`${m[1]} ${m[2]} ${m[3]}`,page:l.page,line:l.text})}
+    return{rows,note:`10-digit NHS numbers${chk?`; ${bad} number${bad===1?'':'s'} failing the checksum ignored`:''}.`}}},
+  namedob:{name:'Name + date of birth',run(L){
+    const rows=[];
+    for(const l of L){const m=l.text.match(DATE);if(!m)continue;
+      const before=l.text.slice(0,m.index).split(/\s+/).filter(t=>/^[A-Za-z][A-Za-z'\-]+,?$/.test(t)).slice(-4);
+      if(!before.length)continue;const name=before.join(' ').replace(/,$/,'');
+      const key=before.map(t=>t.replace(/,/g,'').toLowerCase()).sort().join(' ')+'|'+m[1].replace(/[\s\/.\-]/g,'');
+      rows.push({key,show:`${name} · ${m[1]}`,page:l.page,line:l.text})}
+    return{rows,note:'Each line with a date: the words before the first date, plus that date. Works best when the date of birth is the first date on the line.'}}},
+  custom:{name:'Custom pattern',run(L){
+    const src=$('custom').value.trim();if(!src)return{rows:[],note:'Type a pattern to search for.'};
+    let re;try{re=new RegExp(src,'gi')}catch(e){return{rows:[],note:'That pattern is not valid: '+e.message,err:1}}
+    const rows=[];for(const l of L)for(const m of l.text.matchAll(re)){const v=(m[1]??m[0]).trim();if(!v)continue;rows.push({key:norm(v),show:v,page:l.page,line:l.text})}
+    return{rows,note:`Matches of /${src}/ (case-insensitive).`}}}
+};
+function pick(L,method){
+  if(method!=='auto'){const r=M[method].run(L);return{used:method,res:r}}
+  let best=null;
+  for(const k of ['column','label','nhs','dobtable']){const r=M[k].run(L);if(!best||r.rows.length>best.res.rows.length)best={used:k,res:r}}
+  if(!best.res.rows.length)best={used:'namedob',res:M.namedob.run(L)};
+  return best;
+}
+
+const payKind=s=>!s?'Not stated':/cash/i.test(s)?'Cash':/card|debit|credit|visa|master|amex|contactless|laser|maestro/i.test(s)?'Card':s;
+const money=s=>{const m=(s||'').replace(/,/g,'').match(/-?\d+(?:\.\d+)?/);return m?+m[0]:null};
+function group(rows,fn){const g=new Map();for(const r of rows){const k=fn(r)||'Not stated';const e=g.get(k)||{n:0,sum:0};e.n++;e.sum+=money(r.f.amount)||0;g.set(k,e)}return g}
+
+/*DAY*/
+const DEF=['Abbeyfeale','Athlone','Carrick','Carrigtwohill','Dundalk','Ennis','Galway','Kilkenny','Knocknacarra','Limerick','Portlaoise','Shannon','Sligo','Swords','Waterford'];
+const ckey=s=>s.toLowerCase().replace(/[^a-z]/g,'');
+function matchClinic(name,list){
+  const k=ckey(name);if(!k)return null;
+  return list.find(c=>ckey(c)===k)||list.find(c=>k.startsWith(ckey(c))||ckey(c).startsWith(k))||list.find(c=>k.includes(ckey(c)))||null;
+}
+const num=s=>+String(s).replace(/[^\d.\-]/g,'');
+const p2=n=>String(n).padStart(2,'0');
+function analyseDay(L){
+  const text=L.map(l=>l.text).join('\n');
+  const g=re=>text.match(re);
+  const loc=g(/Location:\s*([^\n]+?)\s*(?:Generated:.*)?$/im);
+  const clinic=(loc?loc[1]:(L[0]?L[0].text:'').replace(/\s*\(.*$/,'')).trim();
+  const rg=g(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s*to\s*(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d+)\s+[€£$])?/i);
+  const date=rg?`${p2(rg[1])}/${p2(rg[2])}/${rg[3]}`:'';
+  const oneDay=!rg||(rg[1]===rg[4]&&rg[2]===rg[5]&&rg[3]===rg[6]);
+  const expTx=rg&&rg[7]!=null?+rg[7]:null;
+  const cashM=g(/\bCash\s*\(\s*(\d+)\s*\)\s*[€£$]?\s*(-?[\d,]+(?:\.\d{1,2})?)/i);
+  const cardM=g(/\bCard\s*\(\s*(\d+)\s*\)\s*[€£$]?\s*(-?[\d,]+(?:\.\d{1,2})?)/i);
+  const R=pick(L,'auto').res.rows.filter(r=>r.f);
+  const keys=new Map();for(const r of R){const e=keys.get(r.key)||{show:r.show,n:0};e.n++;keys.set(r.key,e)}
+  const dups=[...keys.values()].filter(e=>e.n>1);
+  const sum=k=>R.filter(r=>payKind(r.f.pay)===k).reduce((s,r)=>s+(money(r.f.amount)||0),0);
+  const names=k=>[...group(R,r=>r.f[k])].filter(([n])=>n&&n!=='Not stated').sort((a,b)=>b[1].n-a[1].n).map(([n])=>n);
+  const o={clinic,date,oneDay,tx:R.length,expTx,unique:keys.size,dups,
+    card:cardM?num(cardM[2]):(R.length?sum('Card'):null),cash:cashM?num(cashM[2]):(R.length?sum('Cash'):null),
+    doctors:names('doctor'),receps:names('recep'),issues:[]};
+  if(!oneDay)o.issues.push('this report covers more than one day');
+  if(expTx!=null&&expTx!==R.length)o.issues.push(`read ${R.length} of ${expTx} transactions — check patients, doctor and receptionist by hand`);
+  if(R.length&&cardM&&Math.abs(sum('Card')-o.card)>0.005)o.issues.push(`card rows add up to ${sum('Card').toFixed(2)}, summary says ${o.card.toFixed(2)}`);
+  if(R.length&&cashM&&Math.abs(sum('Cash')-o.cash)>0.005)o.issues.push(`cash rows add up to ${sum('Cash').toFixed(2)}, summary says ${o.cash.toFixed(2)}`);
+  if(dups.length)o.issues.push(`listed more than once: ${dups.map(e=>`${e.show} (${e.n}×)`).join(', ')}`);
+  return o;
+}
+/*ENDDAY*/
+
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let CLINICS=(store.get('wct-clinics')||'').split('\n').map(s=>s.trim()).filter(Boolean);if(!CLINICS.length)CLINICS=DEF.slice();
+const RES=new Map();let OTHER=[];
+const fmt=n=>'€'+n.toLocaleString('en-IE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const cell=(t,copy)=>t===''||t==null?'':`<button class="v" type="button" data-copy="${esc(copy??t)}">${esc(t)}</button>`;
+
+function render(){
+  const dates=[...new Set([...RES.values()].map(r=>r.date).filter(Boolean))];
+  $('day').textContent=dates.length?dates.join(' / '):'—';
+  const al=[];
+  if(dates.length>1)al.push(`The reports are for different dates (${dates.join(', ')}). Check you downloaded the right day.`);
+  if(OTHER.length)al.push(`Not matched to a clinic on your list: ${OTHER.map(o=>`${o.file} (${o.clinic||'no clinic name found'})`).join(', ')}.`);
+  $('alert').textContent=al.join(' ');
+  let tc=0,th=0,tp=0,n=0;
+  $('rows').innerHTML=CLINICS.map(c=>{const r=RES.get(c);
+    if(!r)return`<tr class="${RES.size?'miss warn':'miss'}"><td class="c">${esc(c)}</td><td class="n">${RES.size?'no report':''}</td><td></td><td></td><td></td><td></td></tr>`;
+    n++;tc+=r.card||0;th+=r.cash||0;tp+=r.unique;
+    const note=r.issues.length?`<span class="note">${esc(r.issues.join(' · '))}</span>`:'';
+    return`<tr class="${r.issues.length?'warn':''}"><td class="c">${esc(c)}${note}</td><td class="n">${r.card==null?'—':cell(fmt(r.card))}</td><td class="n">${r.cash==null?'—':cell(fmt(r.cash))}</td><td class="n">${cell(String(r.unique))}<span class="tx">${r.tx} tx</span></td><td>${r.doctors.map(d=>cell(d)).join('<br>')||'—'}</td><td>${r.receps.map(d=>cell(d)).join('<br>')||'—'}</td></tr>`}).join('');
+  $('foot').innerHTML=n?`<tr><td>${n} of ${CLINICS.length} clinics</td><td class="n">${esc(fmt(tc))}</td><td class="n">${esc(fmt(th))}</td><td class="n">${tp}</td><td></td><td></td></tr>`:'';
+  $('clear').disabled=!RES.size&&!OTHER.length;
+}
+
+async function load(files){
+  files=[...files].filter(f=>/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name));
+  if(!files.length)return;
+  if(!ok){setStatus('The PDF reader could not load. Check your connection and reload the page.');return}
+  let i=0;
+  for(const f of files){
+    const label=`Reading ${++i} of ${files.length}: ${f.name}`;
+    try{
+      setStatus(label);
+      const L=await readPdf(new Uint8Array(await f.arrayBuffer()));
+      const o=analyseDay(L);o.file=f.name;
+      const c=matchClinic(o.clinic,CLINICS);
+      if(!c){OTHER=OTHER.filter(x=>x.file!==f.name);OTHER.push(o)}
+      else{if(RES.has(c)&&RES.get(c).file!==f.name)o.issues.push(`two reports for this clinic; showing ${f.name}`);RES.set(c,o)}
+    }catch(e){OTHER.push({file:f.name,clinic:'could not read this PDF'})}
+    render();
+  }
+  setStatus(`Read ${files.length} report${files.length===1?'':'s'}.`);render();
+}
+
+const drop=$('drop');
+$('file').addEventListener('change',e=>{load(e.target.files);e.target.value=''});
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>load(e.dataTransfer.files));
+$('rows').addEventListener('click',async e=>{
+  const b=e.target.closest('.v');if(!b)return;
+  try{await navigator.clipboard.writeText(b.dataset.copy);b.classList.add('ok');setTimeout(()=>b.classList.remove('ok'),900)}
+  catch(err){const s=getSelection(),r=document.createRange();r.selectNodeContents(b);s.removeAllRanges();s.addRange(r);setStatus('Copying was blocked here: the value is selected, press Ctrl+C.')}
+});
+$('clear').addEventListener('click',()=>{RES.clear();OTHER=[];setStatus('');render()});
+const ct=$('clinics');ct.value=CLINICS.join('\n');
+ct.addEventListener('input',()=>{const l=ct.value.split('\n').map(s=>s.trim()).filter(Boolean);if(!l.length)return;CLINICS=l;store.set('wct-clinics',l.join('\n'));
+  const all=[...RES.values(),...OTHER];RES.clear();OTHER=[];for(const o of all){const c=matchClinic(o.clinic,CLINICS);if(c)RES.set(c,o);else OTHER.push(o)}render()});
+$('resetClinics').addEventListener('click',()=>{ct.value=DEF.join('\n');ct.dispatchEvent(new Event('input'))});
+render();
+}
+</script>
+</body>
+</html>
