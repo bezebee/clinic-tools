@@ -48,6 +48,8 @@ td{padding:4px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
 tbody tr:last-child td{border-bottom:0}
 th.n,td.n{text-align:right}
 td.c{font-weight:600}
+td.d{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px}
+tbody tr.first:not(:first-child) td{border-top:2px solid var(--line)}
 tr.miss td{color:var(--mute)}tr.warn td{background:var(--pk)}
 .v{font:inherit;color:inherit;background:none;border:0;border-radius:6px;padding:3px 6px;margin:0 -6px;cursor:copy;text-align:inherit;user-select:all}
 .v:hover{background:var(--ems)}.v:focus-visible{outline:2px solid var(--em)}
@@ -71,16 +73,16 @@ textarea{width:100%;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1
   <a class="home" href="./">&larr; All tools</a>
   <div class="top">
     <h1>Daily clinic summary</h1>
-    <div class="day">Report date<b id="day">—</b></div>
+    <div class="day"><span id="dayLab">Report date</span><b id="day">—</b></div>
   </div>
   <label class="drop" id="drop">
     <span class="btn pri" aria-hidden="true">Choose PDFs</span>
-    <span><strong>Drop all of today's Medrexo reports here</strong> <span class="hint" id="hint">select all 15 at once</span></span>
+    <span><strong>Drop the Medrexo reports here</strong> <span class="hint" id="hint">one day or several, select them all at once</span></span>
     <input type="file" id="file" accept="application/pdf,.pdf" multiple aria-label="Choose daily report PDFs">
   </label>
   <div class="status" id="status" role="status" aria-live="polite"></div>
   <div class="alert" id="alert"></div>
-  <div class="tw"><table class="stack"><colgroup><col style="width:15%"><col style="width:12%"><col style="width:11%"><col style="width:11%"><col style="width:25.5%"><col style="width:25.5%"></colgroup><thead><tr><th>Clinic</th><th class="n">Card</th><th class="n">Cash</th><th class="n">Patients</th><th>Doctor</th><th>Receptionist</th></tr></thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table></div>
+  <div class="tw"><table class="stack"><colgroup><col style="width:13%"><col style="width:10%"><col style="width:11%"><col style="width:10%"><col style="width:10%"><col style="width:23%"><col style="width:23%"></colgroup><thead><tr><th>Clinic</th><th>Date</th><th class="n">Card</th><th class="n">Cash</th><th class="n">Patients</th><th>Doctor</th><th>Receptionist</th></tr></thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table></div>
   <p class="priv">Click any figure or name to copy it. Patients = unique patients (transactions in small type). Reports are read in your browser only; nothing is uploaded or saved. <button class="btn" id="clear" type="button" style="min-height:30px;margin-left:6px" disabled>Start again</button></p>
   <details><summary>Clinic list and order</summary>
     <p style="margin:4px 0 6px">One clinic per line, in the same order as your spreadsheet. Shared with the Weekly Clinic Totals tool and remembered in this browser.</p>
@@ -163,7 +165,7 @@ const M={
       const name=a.hd.ni>=0?txt[a.hd.ni].replace(new RegExp(DATE.source,'gi'),' ').replace(/\s+/g,' ').trim():'';
       const toks=name.toLowerCase().replace(/[^a-zÀ-ɏ\s]/g,' ').split(/\s+/).filter(Boolean).sort();
       const f={};for(const k in a.hd.roles)f[k]=txt[a.hd.roles[k]];
-      return{key:toks.join(' ')+'|'+a.date.replace(/\D/g,''),show:`${name||'(no name)'} · ${a.date}`,name:name||'(no name)',dob:a.date,f,page:a.page,line:txt.filter(Boolean).join(' · ')};
+      return{key:toks.join(' ')+'|'+a.date.replace(/\D/g,''),show:`${name||'(no name)'} · ${a.date}`,name:name||'(no name)',dob:a.date,f,page:a.page,y:a.y,line:txt.filter(Boolean).join(' · ')};
     });
     return{rows,note:hd?`One patient per date in the DOB column, matched on name + date of birth (columns ${hd.label}).`:'No DOB column header found.'}}},
   column:{name:'ID column in a table',run(L){
@@ -221,31 +223,53 @@ function matchClinic(name,list){
 }
 const num=s=>+String(s).replace(/[^\d.\-]/g,'');
 const p2=n=>String(n).padStart(2,'0');
+const nd=s=>{const m=String(s).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?`${p2(m[1])}/${p2(m[2])}/${m[3]}`:''};
+const dval=d=>{const [a,b,c]=d.split('/').map(Number);return Date.UTC(c||0,(b||1)-1,a||1)};
+const DAYH=/Payment\s*Summary\b(?!.*Daily).*?(\d{1,2}\/\d{1,2}\/\d{4})/i;
+function build(R){
+  const keys=new Map();for(const r of R){const e=keys.get(r.key)||{show:r.show,n:0};e.n++;keys.set(r.key,e)}
+  const dups=[...keys.values()].filter(e=>e.n>1);
+  const sum=k=>R.filter(r=>payKind(r.f.pay)===k).reduce((s,r)=>s+(money(r.f.amount)||0),0);
+  const names=k=>[...group(R,r=>r.f[k])].filter(([n])=>n&&n!=='Not stated').sort((a,b)=>b[1].n-a[1].n).map(([n])=>n);
+  return{tx:R.length,unique:keys.size,dups,sum,doctors:names('doctor'),receps:names('recep'),issues:[]};
+}
 function analyseDay(L){
   const text=L.map(l=>l.text).join('\n');
   const g=re=>text.match(re);
   const loc=g(/Location:\s*([^\n]+?)\s*(?:Generated:.*)?$/im);
   const clinic=(loc?loc[1]:(L[0]?L[0].text:'').replace(/\s*\(.*$/,'')).trim();
   const rg=g(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s*to\s*(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d+)\s+[€£$])?/i);
-  const date=rg?`${p2(rg[1])}/${p2(rg[2])}/${rg[3]}`:'';
-  const oneDay=!rg||(rg[1]===rg[4]&&rg[2]===rg[5]&&rg[3]===rg[6]);
-  const expTx=rg&&rg[7]!=null?+rg[7]:null;
-  const cashM=g(/\bCash\s*\(\s*(\d+)\s*\)\s*[€£$]?\s*(-?[\d,]+(?:\.\d{1,2})?)/i);
-  const cardM=g(/\bCard\s*\(\s*(\d+)\s*\)\s*[€£$]?\s*(-?[\d,]+(?:\.\d{1,2})?)/i);
+  const oneDay=!rg||(+rg[1]===+rg[4]&&+rg[2]===+rg[5]&&rg[3]===rg[6]);
   const R=pick(L,'auto').res.rows.filter(r=>r.f);
-  const keys=new Map();for(const r of R){const e=keys.get(r.key)||{show:r.show,n:0};e.n++;keys.set(r.key,e)}
-  const dups=[...keys.values()].filter(e=>e.n>1);
-  const sum=k=>R.filter(r=>payKind(r.f.pay)===k).reduce((s,r)=>s+(money(r.f.amount)||0),0);
-  const names=k=>[...group(R,r=>r.f[k])].filter(([n])=>n&&n!=='Not stated').sort((a,b)=>b[1].n-a[1].n).map(([n])=>n);
-  const o={clinic,date,oneDay,tx:R.length,expTx,unique:keys.size,dups,
-    card:cardM?num(cardM[2]):(R.length?sum('Card'):null),cash:cashM?num(cashM[2]):(R.length?sum('Cash'):null),
-    doctors:names('doctor'),receps:names('recep'),issues:[]};
-  if(!oneDay)o.issues.push('this report covers more than one day');
-  if(expTx!=null&&expTx!==R.length)o.issues.push(`read ${R.length} of ${expTx} transactions — check patients, doctor and receptionist by hand`);
-  if(R.length&&cardM&&Math.abs(sum('Card')-o.card)>0.005)o.issues.push(`card rows add up to ${sum('Card').toFixed(2)}, summary says ${o.card.toFixed(2)}`);
-  if(R.length&&cashM&&Math.abs(sum('Cash')-o.cash)>0.005)o.issues.push(`cash rows add up to ${sum('Cash').toFixed(2)}, summary says ${o.cash.toFixed(2)}`);
-  if(dups.length)o.issues.push(`listed more than once: ${dups.map(e=>`${e.show} (${e.n}×)`).join(', ')}`);
-  return o;
+  const dupNote=o=>{if(o.dups.length)o.issues.push(`listed more than once: ${o.dups.map(e=>`${e.show} (${e.n}×)`).join(', ')}`)};
+  if(oneDay){
+    const expTx=rg&&rg[7]!=null?+rg[7]:null;
+    const cashM=g(/\bCash\s*\(\s*(\d+)\s*\)\s*[€£$]?\s*(-?[\d,]+(?:\.\d{1,2})?)/i);
+    const cardM=g(/\bCard\s*\(\s*(\d+)\s*\)\s*[€£$]?\s*(-?[\d,]+(?:\.\d{1,2})?)/i);
+    const o=build(R);o.clinic=clinic;o.date=rg?nd(rg[0]):'';
+    if(!o.date){const h=L.find(l=>DAYH.test(l.text));if(h)o.date=nd(h.text.match(DAYH)[1])}
+    o.card=cardM?num(cardM[2]):(R.length?o.sum('Card'):null);o.cash=cashM?num(cashM[2]):(R.length?o.sum('Cash'):null);
+    if(expTx!=null&&expTx!==R.length)o.issues.push(`read ${R.length} of ${expTx} transactions — check patients, doctor and receptionist by hand`);
+    if(R.length&&cardM&&Math.abs(o.sum('Card')-o.card)>0.005)o.issues.push(`card rows add up to ${o.sum('Card').toFixed(2)}, summary says ${o.card.toFixed(2)}`);
+    if(R.length&&cashM&&Math.abs(o.sum('Cash')-o.cash)>0.005)o.issues.push(`cash rows add up to ${o.sum('Cash').toFixed(2)}, summary says ${o.cash.toFixed(2)}`);
+    dupNote(o);return[o];
+  }
+  // a report covering several days: split it by its "Payment Summary — <day> <date>" sections
+  const firstTable=L.findIndex(l=>l.items.some(it=>DOBH.test(it.s)));
+  const exp={};
+  L.slice(0,firstTable<0?L.length:firstTable).forEach(l=>{const m=l.text.match(/(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d+)\s+[€£$]\s*(-?[\d,]+(?:\.\d{1,2})?)/);if(m&&!/\bto\b/i.test(l.text))exp[nd(m[1])]={tx:+m[2],total:num(m[3])}});
+  const heads=L.filter(l=>DAYH.test(l.text)).map(l=>({page:l.page,y:l.y,date:nd(l.text.match(DAYH)[1])}));
+  const by=new Map();
+  for(const r of R){let d='';for(const h of heads)if(h.page<r.page||(h.page===r.page&&h.y>r.y))d=h.date;if(!by.has(d))by.set(d,[]);by.get(d).push(r)}
+  const dates=[...new Set([...by.keys(),...Object.keys(exp)])].sort((a,b)=>dval(a)-dval(b));
+  return dates.map(d=>{
+    const rows=by.get(d)||[],o=build(rows),e=exp[d];
+    o.clinic=clinic;o.date=d;o.card=o.sum('Card');o.cash=o.sum('Cash');
+    if(!d)o.issues.push('could not tell which day these rows belong to');
+    if(e&&e.tx!==rows.length)o.issues.push(`read ${rows.length} of ${e.tx} transactions for this day — check by hand`);
+    if(e&&Math.abs(o.card+o.cash-e.total)>0.005)o.issues.push(`card + cash (${(o.card+o.cash).toFixed(2)}) differs from the report's day total (${e.total.toFixed(2)})`);
+    dupNote(o);return o;
+  });
 }
 /*ENDDAY*/
 
@@ -255,20 +279,34 @@ const RES=new Map();let OTHER=[];
 const fmt=n=>'€'+n.toLocaleString('en-IE',{minimumFractionDigits:2,maximumFractionDigits:2});
 const cell=(t,copy)=>t===''||t==null?'':`<button class="v" type="button" data-copy="${esc(copy??t)}">${esc(t)}</button>`;
 
+const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const dshow=d=>d?`${WD[new Date(dval(d)).getUTCDay()]} ${d.slice(0,5)}`:'?';
+function put(o){
+  const c=matchClinic(o.clinic,CLINICS);
+  if(!c){OTHER=OTHER.filter(x=>!(x.file===o.file&&x.date===o.date));OTHER.push(o);return}
+  const k=c+'|'+o.date,prev=RES.get(k);o.twice=!!(prev&&prev.file!==o.file);RES.set(k,o);
+}
 function render(){
-  const dates=[...new Set([...RES.values()].map(r=>r.date).filter(Boolean))];
-  $('day').textContent=dates.length?dates.join(' / '):'—';
-  const al=[];
-  if(dates.length>1)al.push(`The reports are for different dates (${dates.join(', ')}). Check you downloaded the right day.`);
-  if(OTHER.length)al.push(`Not matched to a clinic on your list: ${OTHER.map(o=>`${o.file} (${o.clinic||'no clinic name found'})`).join(', ')}.`);
-  $('alert').textContent=al.join(' ');
-  let tc=0,th=0,tp=0,n=0;
-  $('rows').innerHTML=CLINICS.map(c=>{const r=RES.get(c);
-    if(!r)return`<tr class="${RES.size?'miss warn':'miss'}"><td class="c">${esc(c)}</td><td class="n">${RES.size?'no report':''}</td><td></td><td></td><td></td><td></td></tr>`;
-    n++;tc+=r.card||0;th+=r.cash||0;tp+=r.unique;
-    const note=r.issues.length?`<tr class="nt"><td colspan="6">${esc(r.issues.join(' · '))}</td></tr>`:'';
-    return`<tr class="${r.issues.length?'warn has':''}"><td class="c">${esc(c)}</td><td class="n">${r.card==null?'—':cell(fmt(r.card))}</td><td class="n">${r.cash==null?'—':cell(fmt(r.cash))}</td><td class="n">${cell(String(r.unique))}<span class="tx">${r.tx} tx</span></td><td>${r.doctors.map(d=>cell(d)).join('<br>')||'—'}</td><td>${r.receps.map(d=>cell(d)).join('<br>')||'—'}</td></tr>${note}`}).join('');
-  $('foot').innerHTML=n?`<tr><td>${n} of ${CLINICS.length} clinics</td><td class="n">${esc(fmt(tc))}</td><td class="n">${esc(fmt(th))}</td><td class="n">${tp}</td><td></td><td></td></tr>`:'';
+  const dates=[...new Set([...RES.values()].map(r=>r.date))].sort((a,b)=>dval(a)-dval(b));
+  const real=dates.filter(Boolean);
+  $('day').textContent=!real.length?'—':real.length===1?real[0]:`${real[0]} – ${real.at(-1)}`;
+  $('dayLab').textContent=real.length>1?'Report dates':'Report date';
+  $('alert').textContent=OTHER.length?`Not matched to a clinic on your list: ${OTHER.map(o=>`${o.file} (${o.clinic||'no clinic name found'})`).join(', ')}.`:'';
+  const T=new Map(),add=(d,r)=>{const t=T.get(d)||{c:0,h:0,p:0,n:0};t.c+=r.card||0;t.h+=r.cash||0;t.p+=r.unique;t.n++;T.set(d,t)};
+  $('rows').innerHTML=CLINICS.map(c=>{
+    const mine=dates.map(d=>[d,RES.get(c+'|'+d)]);
+    if(!mine.some(([,r])=>r))return`<tr class="first ${RES.size?'miss warn':'miss'}"><td class="c">${esc(c)}</td><td></td><td class="n">${RES.size?'no report':''}</td><td></td><td></td><td></td><td></td></tr>`;
+    return mine.map(([d,r],i)=>{
+      const fc=i===0?'first ':'';
+      if(!r)return`<tr class="${fc}miss"><td class="c">${esc(c)}</td><td class="d">${esc(dshow(d))}</td><td class="n" colspan="2">no report for this day</td><td></td><td></td><td></td></tr>`;
+      add(d,r);
+      const iss=r.issues.concat(r.twice?[`two reports for this clinic and day; showing ${r.file}`]:[]);
+      const note=iss.length?`<tr class="nt"><td colspan="7">${esc(iss.join(' · '))}</td></tr>`:'';
+      return`<tr class="${fc}${iss.length?'warn has':''}"><td class="c">${esc(c)}</td><td class="d">${esc(dshow(d))}</td><td class="n">${r.card==null?'—':cell(fmt(r.card))}</td><td class="n">${r.cash==null?'—':cell(fmt(r.cash))}</td><td class="n">${cell(String(r.unique))}<span class="tx">${r.tx} tx</span></td><td>${r.doctors.map(x=>cell(x)).join('<br>')||'—'}</td><td>${r.receps.map(x=>cell(x)).join('<br>')||'—'}</td></tr>${note}`}).join('');
+  }).join('');
+  const all={c:0,h:0,p:0,n:0};for(const t of T.values()){all.c+=t.c;all.h+=t.h;all.p+=t.p;all.n+=t.n}
+  const frow=(l,d,t)=>`<tr><td>${l}</td><td class="d">${d}</td><td class="n">${esc(fmt(t.c))}</td><td class="n">${esc(fmt(t.h))}</td><td class="n">${t.p}</td><td></td><td></td></tr>`;
+  $('foot').innerHTML=!all.n?'':(T.size>1?[...T].map(([d,t])=>frow('All clinics',esc(dshow(d)),t)).join(''):'')+frow(T.size>1?'Total':`${all.n} of ${CLINICS.length} clinics`,'',all);
   $('clear').disabled=!RES.size&&!OTHER.length;
 }
 
@@ -278,15 +316,11 @@ async function load(files){
   if(!ok){setStatus('The PDF reader could not load. Check your connection and reload the page.');return}
   let i=0;
   for(const f of files){
-    const label=`Reading ${++i} of ${files.length}: ${f.name}`;
     try{
-      setStatus(label);
+      setStatus(`Reading ${++i} of ${files.length}: ${f.name}`);
       const L=await readPdf(new Uint8Array(await f.arrayBuffer()));
-      const o=analyseDay(L);o.file=f.name;
-      const c=matchClinic(o.clinic,CLINICS);
-      if(!c){OTHER=OTHER.filter(x=>x.file!==f.name);OTHER.push(o)}
-      else{if(RES.has(c)&&RES.get(c).file!==f.name)o.issues.push(`two reports for this clinic; showing ${f.name}`);RES.set(c,o)}
-    }catch(e){OTHER.push({file:f.name,clinic:'could not read this PDF'})}
+      for(const o of analyseDay(L)){o.file=f.name;put(o)}
+    }catch(e){OTHER.push({file:f.name,clinic:'could not read this PDF',date:''})}
     render();
   }
   setStatus(`Read ${files.length} report${files.length===1?'':'s'}.`);render();
@@ -305,7 +339,7 @@ $('rows').addEventListener('click',async e=>{
 $('clear').addEventListener('click',()=>{RES.clear();OTHER=[];setStatus('');render()});
 const ct=$('clinics');ct.value=CLINICS.join('\n');
 ct.addEventListener('input',()=>{const l=ct.value.split('\n').map(s=>s.trim()).filter(Boolean);if(!l.length)return;CLINICS=l;store.set('wct-clinics',l.join('\n'));
-  const all=[...RES.values(),...OTHER];RES.clear();OTHER=[];for(const o of all){const c=matchClinic(o.clinic,CLINICS);if(c)RES.set(c,o);else OTHER.push(o)}render()});
+  const all=[...RES.values(),...OTHER];RES.clear();OTHER=[];for(const o of all)put(o);render()});
 $('resetClinics').addEventListener('click',()=>{ct.value=DEF.join('\n');ct.dispatchEvent(new Event('input'))});
 render();
 }
